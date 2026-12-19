@@ -1,0 +1,45 @@
+name: Publicar pagina
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fontes e ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-inter imagemagick
+          pip install cairosvg
+      - name: Gerar imagens
+        run: |
+          mkdir _site
+          cp index.html icone.svg _site/
+          python3 -c "import re, cairosvg as c; ic=open('icone.svg').read(); inner=re.search(r'<svg[^>]*>(.*)</svg>', ic, re.S).group(1); c.svg2png(bytestring=open('pre_visualizacao.svg').read().replace('<!--ICONE-->', inner).encode(), write_to='og.png'); [c.svg2png(url='icone.svg', write_to=f'_site/{n}', output_width=w, output_height=w) for n, w in (('favicon_64.png', 64), ('icone_180.png', 180), ('icone_512.png', 512))]"
+          convert og.png -quality 88 _site/pre_visualizacao_1200x630.jpg
+          touch _site/.nojekyll
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
